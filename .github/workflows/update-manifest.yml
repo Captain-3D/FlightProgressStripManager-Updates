@@ -15,19 +15,24 @@ jobs:
         with:
           ref: main
 
-      - name: Download release asset
+      - name: Download release assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release download "${{ github.event.release.tag_name }}" \
             --pattern "Captains_FlightProgressStripManager.exe" \
             --output asset.exe
+          gh release download "${{ github.event.release.tag_name }}" \
+            --pattern "Captains_FlightProgressStripManager_Server.exe" \
+            --output server_asset.exe || echo "No server asset on this release"
 
       - name: Compute sha256
         id: hash
         run: |
-          SHA=$(sha256sum asset.exe | cut -d ' ' -f1)
-          echo "sha256=$SHA" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(sha256sum asset.exe | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
+          if [ -f server_asset.exe ]; then
+            echo "server_sha256=$(sha256sum server_asset.exe | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Write version.json and changelog.json
         env:
@@ -36,6 +41,8 @@ jobs:
           DATE: ${{ github.event.release.published_at }}
           URL: "https://github.com/${{ github.repository }}/releases/download/${{ github.event.release.tag_name }}/Captains_FlightProgressStripManager.exe"
           SHA: ${{ steps.hash.outputs.sha256 }}
+          SERVER_URL: "https://github.com/${{ github.repository }}/releases/download/${{ github.event.release.tag_name }}/Captains_FlightProgressStripManager_Server.exe"
+          SERVER_SHA: ${{ steps.hash.outputs.server_sha256 }}
         run: |
           python3 - <<'EOF'
           import json, os
@@ -50,6 +57,10 @@ jobs:
               "url": os.environ["URL"],
               "sha256": os.environ["SHA"],
           }
+
+          if os.environ.get("SERVER_SHA"):
+            manifest["server_url"] = os.environ["SERVER_URL"]
+            manifest["server_sha256"] = os.environ["SERVER_SHA"]
 
           with open("version.json", "w", encoding="utf-8") as f:
               json.dump(manifest, f, indent=2)
