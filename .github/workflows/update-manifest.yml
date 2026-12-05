@@ -6,6 +6,7 @@ on:
 
 jobs:
   update-manifest:
+    if: ${{ !github.event.release.prerelease }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -94,4 +95,5 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add version.json changelog.json
           git diff --cached --quiet || git commit -m "Update version.json and changelog.json for ${{ github.event.release.tag_name }}"
+          git pull --rebase origin main
           git push
